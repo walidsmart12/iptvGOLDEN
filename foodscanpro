@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#4CAF50" />
+  <title>مسح مكونات الطعام - دغبوج وليد</title>
+  
+  <!-- أيقونة التطبيق + دعم PWA -->
+  <link rel="manifest" href="data:application/manifest+json,{
+    \"name\":\"مسح مكونات الطعام\",
+    \"short_name\":\"FoodScan\",
+    \"start_url\":\".\",
+    \"display\":\"standalone\",
+    \"background_color\":\"#ffffff\",
+    \"theme_color\":\"#4CAF50\",
+    \"icons\":[{\"src\":\"https://i.imgur.com/ia7jhE4.jpeg\",\"sizes\":\"192x192\",\"type\":\"image/jpeg\"}]
+  }" />
+  
+  <script src="https://unpkg.com/@zxing/library@0.19.1/dist/index.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&family=Poppins:wght@600&display=swap" rel="stylesheet">
+  
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: 'Cairo', sans-serif;
+      background: linear-gradient(135deg, #e8f5e8, #ffffff);
+      overflow: hidden;
+      height: 100vh;
+      color: #1B5E20;
+    }
+    canvas { position: absolute; top:0; left:0; width:100%; height:100%; z-index:1; }
+    
+    .container {
+      position: relative;
+      z-index: 10;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px;
+      text-align: center;
+    }
+    
+    .dev-img {
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      border: 6px solid #fff;
+      box-shadow: 0 0 30px rgba(76,175,80,0.6);
+      animation: pulse 2s infinite;
+      margin: 20px auto;
+    }
+    
+    @keyframes pulse {
+      0% { transform: scale(1); box-shadow: 0 0 20px rgba(76,175,80,0.6); }
+      50% { transform: scale(1.07); box-shadow: 0 0 40px rgba(76,175,80,0.9); }
+      100% { transform: scale(1); }
+    }
+    
+    h1 {
+      font-size: 42px;
+      font-weight: 900;
+      background: linear-gradient(45deg, #1B5E20, #4CAF50);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: typing 3s steps(20) forwards;
+      white-space: nowrap;
+      overflow: hidden;
+      border-right: 4px solid #4CAF50;
+      margin: 20px 0;
+    }
+    
+    @keyframes typing {
+      from { width: 0 }
+      to { width: 100% }
+    }
+    
+    h2 {
+      font-family: 'Poppins', sans-serif;
+      font-size: 28px;
+      letter-spacing: 4px;
+      color: #1B5E20;
+      margin: 10px 0;
+    }
+    
+    .info-card {
+      background: rgba(255,255,255,0.95);
+      padding: 20px;
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    }
+    
+    .start-btn {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      padding: 18px 40px;
+      font-size: 22px;
+      font-weight: bold;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(76,175,80,0.4);
+      transition: all 0.3s;
+      margin: 20px auto;
+      display: block;
+    }
+    
+    .start-btn:active {
+      transform: scale(0.95);
+    }
+    
+    .scanner-container {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    
+    #reader {
+      width: 90% !important;
+      max-width: 400px;
+      border: 4px solid #4CAF50;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    }
+    
+    .result {
+      margin-top: 20px;
+      padding: 20px;
+      background: white;
+      border-radius: 15px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+      display: none;
+    }
+    
+    .healthy { color: #4CAF50; font-weight: bold; }
+    .warning { color: #FF9800; font-weight: bold; }
+    .danger { color: #F44336; font-weight: bold; }
+    
+    .food-bg {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: url('https://i.imgur.com/9KZaZ8P.png') center/cover no-repeat;
+      opacity: 0.12;
+      z-index: 2;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="canvas"></canvas>
+  <div class="food-bg"></div>
+
+  <div class="container" id="welcomeScreen">
+    <div></div> <!-- spacer -->
+
+    <div>
+      <img src="https://i.imgur.com/ia7jhE4.jpeg" alt="دغبوج وليد" class="dev-img">
+      
+      <h1>مرحبا بكم<br>Welcome</h1>
+      <h2>DEGHBOUDJ WALID</h2>
+    </div>
+
+    <div class="info-card">
+      <p style="font-weight:bold; font-size:18px;">المطور: دغبوج وليد</p>
+      <p>الجزائر - ولاية تبسة</p>
+      <p style="direction:ltr; margin:10px 0;">📞 +213 770 374 898</p>
+      <p style="font-size:14px; color:#666;">
+        تواصلوا معي على واتساب أو تليجرام لأي اقتراح أو مشكلة ❤️
+      </p>
+      
+      <button class="start-btn" onclick="startScanner()">
+        ابدأ السكان الآن
+      </button>
+    </div>
+  </div>
+
+  <!-- شاشة السكانر -->
+  <div class="scanner-container" id="scannerScreen">
+    <h2 style="color:white; text-shadow: 0 2px 10px rgba(0,0,0,0.5); margin-bottom:20px;">
+      وجه الكاميرا على الباركود
+    </h2>
+    <div id="reader"></div>
+    
+    <div class="result" id="result">
+      <h3 id="productName">منتج غير معروف</h3>
+      <p><strong>السعرات:</strong> <span id="calories">-</span></p>
+      <p><strong>الدهون:</strong> <span id="fat">-</span></p>
+      <p><strong>التقييم الصحي:</strong> <span id="rating" class="healthy">غير معروف</span></p>
+      <button class="start-btn" onclick="backToWelcome()" style="margin-top:20px;">
+        مسح منتج آخر
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // مؤثرات الجزيئات
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let particles = [];
+    for(let i = 0; i < 120; i++) {
+      particles.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        size: Math.random() * 5 + 2,
+        speedX: Math.random() * 1 - 0.5,
+        speedY: Math.random() * 1 - 0.5,
+      });
+    }
+
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(p => {
+        ctx.fillStyle = '#4CAF50';
+        ctx.globalAlpha = 0.3;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+
+        p.x += p.speedX;
+        p.y += p.speedY;
+
+        if(p.x < 0 || p.x > canvas.width) p.speedX *= -1;
+        if(p.y < 0 || p.y > canvas.height) p.speedY *= -1;
+      });
+      requestAnimationFrame(animate);
+    }
+    animate();
+
+    // قاعدة بيانات بسيطة للمنتجات (يمكنك إضافة آلاف المنتجات لاحقًا)
+    const productsDB = {
+      "5449000000996": { name: "زبادي يوناني دانون 0%", calories: 57, fat: 0, rating: "ممتاز للرجيم" },
+      "5449000219234": { name: "شوكولاتة ميلكا", calories: 535, fat: 29, rating: "عالي الدهون - احذر" },
+      "7622210443523": { name: "بسكويت أوريو", calories: 480, fat: 20, rating: "متوسط - تناوله باعتدال" },
+      "6194041200045": { name: "تونة ريو ماري", calories: 110, fat: 1, rating: "ممتاز - بروتين عالي" },
+      "5449000054227": { name: "بيبسي دايت", calories: 0, fat: 0, rating: "خالي من السكر" },
+    };
+
+    let codeReader;
+    
+    function startScanner() {
+      document.getElementById('welcomeScreen').style.display = 'none';
+      document.getElementById('scannerScreen').style.display = 'flex';
+      
+      codeReader = new ZXing.BrowserMultiFormatReader();
+      codeReader.decodeFromVideoDevice(null, 'reader', (result, err) => {
+        if (result) {
+          const barcode = result.text;
+          const product = productsDB[barcode] || { name: "منتج غير موجود في قاعدتنا", calories: "؟", fat: "؟", rating: "سيتم إضافته قريباً" };
+          
+          document.getElementById('productName').textContent = product.name;
+          document.getElementById('calories').textContent = product.calories + " سعرة / 100جم";
+          document.getElementById('fat').textContent = product.fat + " جم دهون / 100جم";
+          
+          const ratingEl = document.getElementById('rating');
+          ratingEl.textContent = product.rating;
+          if(product.rating.includes('ممتاز')) ratingEl.className = 'healthy';
+          else if(product.rating.includes('احذر')) ratingEl.className = 'danger';
+          else ratingEl.className = 'warning';
+          
+          document.getElementById('result').style.display = 'block';
+          codeReader.reset();
+        }
+      });
+    }
+
+    function backToWelcome() {
+      document.getElementById('scannerScreen').style.display = 'none';
+      document.getElementById('welcomeScreen').style.display = 'flex';
+      document.getElementById('result').style.display = 'none';
+      if(codeReader) codeReader.reset();
+    }
+
+    // لجعل التطبيق يعمل أوفلاين
+    if('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('data:application/javascript,console.log("SW registered")');
+    }
+  </script>
+</body>
+</html>
